@@ -26,8 +26,7 @@ SECRET_KEY = config('SECRET_KEY')
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = config('DEBUG', default="false", cast=bool)
 
-ALLOWED_HOSTS = config('ALLOWED_HOSTS', default="127.0.0.0,localhost")
-
+ALLOWED_HOSTS = config('ALLOWED_HOSTS', default="127.0.0.0,localhost", cast=Csv())
 
 # Application definition
 
@@ -42,8 +41,8 @@ INSTALLED_APPS = [
     'apps.inventario',
     'apps.movimientos',
     'apps.panel_principal',
+    'apps.tenants.apps.TenantsConfig',
     'apps.pedidos',
-    'apps.usuarios',
 ]
 
 MIDDLEWARE = [
@@ -54,6 +53,11 @@ MIDDLEWARE = [
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
+    'corsheaders.middleware.CorsMiddleware'
+]
+
+CORS_ALLOWED_ORIGINS = [
+    'http://localhost:5173',
 ]
 
 ROOT_URLCONF = 'config.urls'
@@ -134,4 +138,14 @@ MAILERS = {
     'default': {
         'BACKEND': 'django.core.mail.backends.console.EmailBackend',
     },
+}
+
+REST_FRAMEWORK = {
+    'DEFAULT_AUTHENTICATION_CLASSES': [
+        'rest_framework_simplejwt.authentication.JWTAuthentication',
+    ],
+
+    'DEFAULT_PERMISSION_CLASSES': [
+        'rest_framework.permissions.IsAuthenticated',
+    ],
 }
