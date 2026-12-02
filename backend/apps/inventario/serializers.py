@@ -8,7 +8,7 @@ class ProductSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Product
-        fields = ["id", "name", "sku", "category", "stock", "min_stock", "location", "status"]
+        fields = ["id", "name", "sku", "category", "stock", "min_stock", "location", "status", "price"]
 
     def validate_sku(self, value):
         tenant = get_user_tenant(self.context["request"].user)
