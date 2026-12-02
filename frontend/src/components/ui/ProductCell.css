@@ -1,0 +1,8 @@
+.product-cell { display: flex; align-items: center; gap: 12px; }
+.product-cell__icon {
+  display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+  width: 28px; height: 28px; border-radius: 7px; background: var(--color-bg); color: var(--color-text-muted);
+}
+.product-cell__text { display: flex; flex-direction: column; line-height: 1.3; }
+.product-cell__text strong { font-weight: 500; font-size: 13px; }
+.product-cell__text small { font-size: 11px; color: var(--color-text-subtle); }

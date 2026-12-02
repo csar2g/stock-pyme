@@ -1,0 +1,15 @@
+.pagination {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  padding: 16px 24px; border-top: 1px solid var(--color-border);
+}
+.pagination__summary { font-size: 13px; color: var(--color-text-muted); }
+.pagination__nav { display: flex; align-items: center; gap: 6px; }
+.pagination__btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+  height: 32px; padding: 0 12px; font-size: 12px; color: var(--color-text-muted);
+  background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-sm);
+}
+.pagination__btn--num { width: 32px; padding: 0; }
+.pagination__btn.is-active { background: var(--color-primary-soft); border-color: var(--color-primary-soft); color: var(--color-primary); font-weight: 600; }
+.pagination__btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.pagination__gap { padding: 0 4px; color: var(--color-text-subtle); }

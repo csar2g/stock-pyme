@@ -1,0 +1,13 @@
+.field { display: flex; flex-direction: column; gap: 8px; }
+.field__label { font-size: 13px; font-weight: 600; }
+.field__control {
+  display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 14px;
+  background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-md);
+}
+.field__control:focus-within { border-color: var(--color-primary); box-shadow: 0 0 0 1px var(--color-primary); }
+.field__control.has-error { border-color: var(--color-danger-text); }
+.field__control input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: none; font-size: 14px; }
+.field__control input::placeholder { color: var(--color-text-subtle); }
+.field__trailing { display: inline-flex; color: var(--color-text-muted); }
+.field__trailing button { display: inline-flex; background: none; border: 0; padding: 0; color: inherit; }
+.field__error { font-size: 12px; color: var(--color-danger-text); }

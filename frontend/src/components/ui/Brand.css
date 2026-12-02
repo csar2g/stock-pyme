@@ -1,0 +1,8 @@
+.brand { display: flex; align-items: center; gap: 12px; }
+.brand__logo {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 36px; height: 36px; border-radius: 9px; background: var(--color-primary); color: #fff;
+}
+.brand__text { display: flex; flex-direction: column; line-height: 1.2; }
+.brand__text strong { font-size: 15px; font-weight: 600; }
+.brand__text small { font-size: 11px; color: var(--color-text-muted); }
