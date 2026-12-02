@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { CheckCircle2, Plus, ShoppingBag } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -8,48 +8,102 @@ import { Pagination } from '@/components/ui/Pagination';
 import { StatCard } from '@/components/ui/StatCard';
 import { Tabs } from '@/components/ui/Tabs';
 import { ExportButton, FilterSelect, SearchInput, Toolbar } from '@/components/ui/Toolbar';
-import { orders, summary } from '@/data/mock';
-import { usePagination } from '@/hooks/usePagination';
+import { getOrders, getOrdersSummary } from '@/services/orders';
 import { formatCurrency, formatShortDate, formatTime } from '@/utils/format';
 import { ORDER_STATUS } from '@/utils/labels';
+import { NewOrderModal } from './NewOrderModal';
+import { OrderDetailModal } from './OrderDetailModal';
 import '@/components/ui/ListPage.css';
+import './OrderModals.css';
+
+const PAGE_SIZE = 10;
+const EMPTY_SUMMARY = { total: 0, pending: 0, delivered: 0 };
+const TAB_STATUS = { todos: '', pendientes: 'pendientes', entregados: 'entregado' };
+
 export function OrdersPage() {
   const [tab, setTab] = useState('todos');
   const [query, setQuery] = useState('');
-  const [date, setDate] = useState('all');
+  const [debouncedQuery, setDebouncedQuery] = useState('');
+  const [date, setDate] = useState('');
   const [status, setStatus] = useState('all');
-  const { page, goTo } = usePagination(summary.orders.pages);
-  const rows = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return orders.filter(
-      (o) =>
-        (tab === 'todos' || (tab === 'entregados') === (o.status === 'entregado')) &&
-        (status === 'all' || o.status === status) &&
-        (date === 'all' || o.createdAt.startsWith(date)) &&
-        (!q || String(o.number).includes(q.replace('#', '')) || o.customer.toLowerCase().includes(q)),
-    );
-  }, [tab, query, date, status]);
+  const [page, setPage] = useState(1);
+
+  const [rows, setRows] = useState([]);
+  const [total, setTotal] = useState(0);
+  const [summary, setSummary] = useState(EMPTY_SUMMARY);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+
+  const [selectedId, setSelectedId] = useState(null); // modal "Ver pedido"
+  const [creating, setCreating] = useState(false); // modal "Nuevo pedido"
+
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedQuery(query.trim()), 350);
+    return () => clearTimeout(t);
+  }, [query]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [tab, debouncedQuery, date, status]);
+
+  const loadSummary = useCallback(() => {
+    getOrdersSummary().then(setSummary).catch(() => {});
+  }, []);
+
+  const loadOrders = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const data = await getOrders({
+        page,
+        page_size: PAGE_SIZE,
+        q: debouncedQuery,
+        date,
+        status: TAB_STATUS[tab] || (status !== 'all' ? status : ''),
+      });
+      setRows(data.results);
+      setTotal(data.count);
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setLoading(false);
+    }
+  }, [page, debouncedQuery, date, tab, status]);
+
+  useEffect(() => {
+    loadSummary();
+  }, [loadSummary]);
+
+  useEffect(() => {
+    loadOrders();
+  }, [loadOrders]);
+
+  const refresh = () => {
+    loadOrders();
+    loadSummary();
+  };
+
   const columns = [
     {
       key: 'number',
       header: 'Pedido',
       render: (o) => (
         <>
-          <a href={`#pedido-${o.number}`} className="cell-link">
+          <button type="button" className="cell-link" onClick={() => setSelectedId(o.id)}>
             #{o.number}
-          </a>
+          </button>
           <span className="cell-sub">
-            {o.itemsCount} productos · {formatTime(o.createdAt)}
+            {o.items_count} productos · {formatTime(o.created_at)}
           </span>
         </>
       ),
     },
     { key: 'customer', header: 'Cliente', render: (o) => o.customer },
-    { key: 'total', header: 'Total', render: (o) => <strong>{formatCurrency(o.total)}</strong> },
+    { key: 'total', header: 'Total', render: (o) => <strong>{formatCurrency(Number(o.total))}</strong> },
     {
       key: 'date',
       header: 'Fecha de creación',
-      render: (o) => <span className="muted">{formatShortDate(o.createdAt)}</span>,
+      render: (o) => <span className="muted">{formatShortDate(o.created_at)}</span>,
     },
     {
       key: 'status',
@@ -59,20 +113,21 @@ export function OrdersPage() {
     {
       key: 'actions',
       header: 'Acciones',
-      render: () => (
-        <button type="button" className="link-action">
+      render: (o) => (
+        <button type="button" className="link-action" onClick={() => setSelectedId(o.id)}>
           Ver pedido
         </button>
       ),
     },
   ];
+
   return (
     <>
       <PageHeader
         title="Pedidos"
         subtitle="Organiza tus pedidos y da seguimiento a cada entrega."
         action={
-          <Button size="lg" icon={<Plus size={16} />}>
+          <Button size="lg" icon={<Plus size={16} />} onClick={() => setCreating(true)}>
             Nuevo pedido
           </Button>
         }
@@ -81,21 +136,21 @@ export function OrdersPage() {
       <section className="stats-grid" aria-label="Resumen">
         <StatCard
           label="Pedidos registrados"
-          value={summary.orders.total}
+          value={summary.total}
           hint="En total"
           icon={<ShoppingBag size={16} />}
           iconTone="primary"
         />
         <StatCard
           label="Pedidos pendientes"
-          value={summary.orders.pending}
+          value={summary.pending}
           hint="Por atender"
           icon={<ShoppingBag size={16} />}
           iconTone="primary"
         />
         <StatCard
           label="Pedidos entregados"
-          value={summary.orders.delivered}
+          value={summary.delivered}
           hint="Completados"
           icon={<CheckCircle2 size={16} />}
           iconTone="primary"
@@ -107,22 +162,19 @@ export function OrdersPage() {
           active={tab}
           onChange={setTab}
           items={[
-            { id: 'todos', label: 'Todos los pedidos', count: summary.orders.total },
-            { id: 'pendientes', label: 'Pendientes', count: summary.orders.pending },
-            { id: 'entregados', label: 'Entregados', count: summary.orders.delivered },
+            { id: 'todos', label: 'Todos los pedidos', count: summary.total },
+            { id: 'pendientes', label: 'Pendientes', count: summary.pending },
+            { id: 'entregados', label: 'Entregados', count: summary.delivered },
           ]}
         />
         <Toolbar>
           <SearchInput value={query} onChange={setQuery} placeholder="Buscar por pedido o cliente…" />
-          <FilterSelect
-            label="Fecha"
+          <input
+            type="date"
+            className="filter-date"
             value={date}
-            onChange={setDate}
-            options={[
-              { value: 'all', label: 'Todas las fechas' },
-              { value: '2026-11-07', label: '7 nov 2026' },
-              { value: '2026-11-06', label: '6 nov 2026' },
-            ]}
+            onChange={(e) => setDate(e.target.value)}
+            aria-label="Filtrar por fecha"
           />
           <FilterSelect
             label="Estado"
@@ -135,21 +187,40 @@ export function OrdersPage() {
           />
           <ExportButton />
         </Toolbar>
+
+        {error && <p className="text-danger">No se pudieron cargar los pedidos: {error}</p>}
+
         <DataTable
           columns={columns}
           rows={rows}
           getRowKey={(o) => o.id}
+          loading={loading}
           emptyMessage="No encontramos pedidos con esos filtros."
         />
         <Pagination
           page={page}
-          totalPages={summary.orders.pages}
-          pageSize={summary.pageSize}
-          totalItems={summary.orders.total}
+          totalPages={Math.max(1, Math.ceil(total / PAGE_SIZE))}
+          pageSize={PAGE_SIZE}
+          totalItems={total}
           itemLabel="pedidos"
-          onChange={goTo}
+          onChange={setPage}
         />
       </section>
+
+      {selectedId && (
+        <OrderDetailModal orderId={selectedId} onClose={() => setSelectedId(null)} onChanged={refresh} />
+      )}
+
+      {creating && (
+        <NewOrderModal
+          onClose={() => setCreating(false)}
+          onCreated={(order) => {
+            setCreating(false);
+            refresh();
+            setSelectedId(order.id); // abre el detalle del pedido recién creado
+          }}
+        />
+      )}
     </>
   );
 }

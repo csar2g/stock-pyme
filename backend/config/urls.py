@@ -23,6 +23,6 @@ urlpatterns = [
     path('api/inventario/', include('apps.inventario.urls')),
     #path('', include('apps.movimientos.urls')),
     #path('', include('apps.panel_principal.urls')),
-    #path('', include('apps.pedidos.urls')),
+    path('api/pedidos/', include('apps.pedidos.urls')),
     #path('', include('apps.catalogo.urls'))
 ]
