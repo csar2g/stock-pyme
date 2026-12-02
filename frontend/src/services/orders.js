@@ -14,5 +14,5 @@ export const getOrders = (params) => apiRequest(`/pedidos/orders/${toQuery(param
 export const getOrdersSummary = () => apiRequest('/pedidos/orders/summary/');
 export const getOrder = (id) => apiRequest(`/pedidos/orders/${id}/`);
 export const createOrder = (payload) => post('/pedidos/orders/', payload);
-export const deliverOrder = (id) => post(`/pedidos/orders/${id}/deliver/`);
+export const advanceOrder = (id) => post(`/pedidos/orders/${id}/advance/`);
 export const cancelOrder = (id) => post(`/pedidos/orders/${id}/cancel/`);

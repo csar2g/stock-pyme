@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
-import { cancelOrder, deliverOrder, getOrder } from '@/services/orders';
+import { advanceOrder, cancelOrder, getOrder } from '@/services/orders';
 import { formatCurrency, formatShortDate, formatTime } from '@/utils/format';
 import { ORDER_STATUS } from '@/utils/labels';
 import './OrderModals.css';
@@ -40,7 +40,13 @@ export function OrderDetailModal({ orderId, onClose, onChanged }) {
     }
   };
 
-  const pending = order?.status === 'pendiente';
+  const ADVANCE_LABEL = {
+	por_confirmar: 'Confirmar pedido',
+	por_preparar: 'Pasar a preparación',
+	en_preparacion: 'Marcar como entregado',
+  };
+
+  const canAdvance = order && ADVANCE_LABEL[order.status];
 
   return (
     <Modal
@@ -53,21 +59,21 @@ export function OrderDetailModal({ orderId, onClose, onChanged }) {
           <button type="button" className="btn-ghost" onClick={onClose}>
             Cerrar
           </button>
-          {pending && (
-            <>
-              <button
-                type="button"
-                className="btn-ghost btn-danger-ghost"
-                disabled={busy}
-                onClick={() => run(cancelOrder, '¿Cancelar este pedido? El stock se devolverá al inventario.')}
-              >
-                Cancelar pedido
-              </button>
-              <Button disabled={busy} onClick={() => run(deliverOrder)}>
-                Marcar como entregado
-              </Button>
-            </>
-          )}
+			{canAdvance && (
+			  <>
+				<button
+				  type="button"
+				  className="btn-ghost btn-danger-ghost"
+				  disabled={busy}
+				  onClick={() => run(cancelOrder, '¿Cancelar este pedido? El stock se devolverá al inventario.')}
+				>
+				  Cancelar pedido
+				</button>
+				<Button disabled={busy} onClick={() => run(advanceOrder)}>
+				  {ADVANCE_LABEL[order.status]}
+				</Button>
+			  </>
+			)}
         </>
       }
     >

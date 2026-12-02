@@ -18,7 +18,7 @@ import './OrderModals.css';
 
 const PAGE_SIZE = 10;
 const EMPTY_SUMMARY = { total: 0, pending: 0, delivered: 0 };
-const TAB_STATUS = { todos: '', pendientes: 'pendiente', entregados: 'entregado' };
+const TAB_STATUS = { todos: '', pendientes: 'pendientes', entregados: 'entregado' };
 
 export function OrdersPage() {
   const [tab, setTab] = useState('todos');
