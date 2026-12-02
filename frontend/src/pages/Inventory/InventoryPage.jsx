@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { AlertTriangle, Boxes, Package, Plus } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -9,29 +9,81 @@ import { ProductCell } from '@/components/ui/ProductCell';
 import { StatCard } from '@/components/ui/StatCard';
 import { Tabs } from '@/components/ui/Tabs';
 import { ExportButton, FilterSelect, SearchInput, Toolbar } from '@/components/ui/Toolbar';
-import { categories, products, summary } from '@/data/mock';
-import { usePagination } from '@/hooks/usePagination';
-import { getStockStatus } from '@/utils/format';
 import { STOCK_STATUS } from '@/utils/labels';
+import { adjustStock, getCategories, getProducts, getSummary } from '@/services/inventory';
 import '@/components/ui/ListPage.css';
+
+const PAGE_SIZE = 10;
+const EMPTY_SUMMARY = { products: 0, low_stock: 0, out_of_stock: 0, healthy: 0 };
+
 export function InventoryPage() {
   const [tab, setTab] = useState('todos');
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('all');
   const [status, setStatus] = useState('all');
-  const { page, goTo } = usePagination(summary.inventory.pages);
-  const rows = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return products
-      .map((p) => ({ ...p, status: getStockStatus(p.stock, p.minStock) }))
-      .filter(
-        (p) =>
-          (tab === 'todos' || p.status === tab) &&
-          (status === 'all' || p.status === status) &&
-          (category === 'all' || p.category === category) &&
-          (!q || p.name.toLowerCase().includes(q) || p.sku.toLowerCase().includes(q)),
-      );
-  }, [tab, query, category, status]);
+  const [page, setPage] = useState(1);
+
+  const [rows, setRows] = useState([]);
+  const [total, setTotal] = useState(0);
+  const [summary, setSummary] = useState(EMPTY_SUMMARY);
+  const [categories, setCategories] = useState([]);
+  const [debouncedQuery, setDebouncedQuery] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+
+  // Debounce de la búsqueda
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedQuery(query.trim()), 350);
+    return () => clearTimeout(t);
+  }, [query]);
+
+  // Al cambiar filtros vuelve a la página 1
+  useEffect(() => {
+    setPage(1);
+  }, [tab, debouncedQuery, category, status]);
+
+  const loadSummary = useCallback(() => {
+    getSummary().then(setSummary).catch(() => {});
+  }, []);
+
+  const loadProducts = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const data = await getProducts({
+        page,
+        page_size: PAGE_SIZE,
+        q: debouncedQuery,
+        category,
+        status: tab !== 'todos' ? tab : status, // la pestaña tiene prioridad
+      });
+      setRows(data.results);
+      setTotal(data.count);
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setLoading(false);
+    }
+  }, [page, debouncedQuery, category, tab, status]);
+
+  useEffect(() => {
+    getCategories().then(setCategories).catch(() => {});
+    loadSummary();
+  }, [loadSummary]);
+
+  useEffect(() => {
+    loadProducts();
+  }, [loadProducts]);
+
+  const handleAdjust = async (product) => {
+    const value = window.prompt(`Ajustar stock de "${product.name}" (ej: 5 o -3):`);
+    const qty = Number(value);
+    if (!value || Number.isNaN(qty) || qty === 0) return;
+    await adjustStock(product.id, qty);
+    loadProducts();
+    loadSummary();
+  };
+
   const columns = [
     {
       key: 'name',
@@ -43,7 +95,7 @@ export function InventoryPage() {
       header: 'Disponible',
       render: (p) => <span className={p.stock === 0 ? 'text-danger' : ''}>{p.stock} un.</span>,
     },
-    { key: 'min', header: 'Stock mínimo', render: (p) => `${p.minStock} un.` },
+    { key: 'min', header: 'Stock mínimo', render: (p) => `${p.min_stock} un.` },
     { key: 'location', header: 'Ubicación', render: (p) => <span className="muted">{p.location}</span> },
     {
       key: 'status',
@@ -53,13 +105,14 @@ export function InventoryPage() {
     {
       key: 'actions',
       header: 'Acciones',
-      render: () => (
-        <button type="button" className="link-action">
+      render: (p) => (
+        <button type="button" className="link-action" onClick={() => handleAdjust(p)}>
           Ajustar
         </button>
       ),
     },
   ];
+
   return (
     <>
       <PageHeader
@@ -75,22 +128,22 @@ export function InventoryPage() {
       <section className="stats-grid" aria-label="Resumen">
         <StatCard
           label="Productos en inventario"
-          value={summary.inventory.products}
+          value={summary.products}
           hint="Productos activos"
           icon={<Boxes size={16} />}
           iconTone="primary"
         />
         <StatCard
           label="Productos por agotarse"
-          value={summary.inventory.lowStock + summary.inventory.outOfStock}
-          hint={`${summary.inventory.outOfStock} sin existencias`}
+          value={summary.low_stock + summary.out_of_stock}
+          hint={`${summary.out_of_stock} sin existencias`}
           hintTone="warning"
           icon={<AlertTriangle size={16} />}
           iconTone="warning"
         />
         <StatCard
           label="Stock saludable"
-          value={summary.inventory.healthy}
+          value={summary.healthy}
           hint="Sobre el mínimo"
           icon={<Package size={16} />}
           iconTone="primary"
@@ -102,9 +155,9 @@ export function InventoryPage() {
           active={tab}
           onChange={setTab}
           items={[
-            { id: 'todos', label: 'Todos los productos', count: summary.inventory.products },
-            { id: 'bajo', label: 'Stock bajo', count: summary.inventory.lowStock },
-            { id: 'agotado', label: 'Agotados', count: summary.inventory.outOfStock },
+            { id: 'todos', label: 'Todos los productos', count: summary.products },
+            { id: 'bajo', label: 'Stock bajo', count: summary.low_stock },
+            { id: 'agotado', label: 'Agotados', count: summary.out_of_stock },
           ]}
         />
         <Toolbar>
@@ -131,19 +184,23 @@ export function InventoryPage() {
           />
           <ExportButton />
         </Toolbar>
+
+        {error && <p className="text-danger">No se pudo cargar el inventario: {error}</p>}
+
         <DataTable
           columns={columns}
           rows={rows}
           getRowKey={(p) => p.id}
+          loading={loading}
           emptyMessage="No encontramos productos con esos filtros."
         />
         <Pagination
           page={page}
-          totalPages={summary.inventory.pages}
-          pageSize={summary.pageSize}
-          totalItems={summary.inventory.products}
+          totalPages={Math.max(1, Math.ceil(total / PAGE_SIZE))}
+          pageSize={PAGE_SIZE}
+          totalItems={total}
           itemLabel="productos"
-          onChange={goTo}
+          onChange={setPage}
         />
       </section>
     </>

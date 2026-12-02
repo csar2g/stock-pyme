@@ -2,8 +2,14 @@ from django.db import models
 
 
 class Product(models.Model):
+    tenant = models.ForeignKey(
+        "tenants.Tenant",
+        on_delete=models.CASCADE,
+        related_name="products",
+        null=True,
+    )
     name = models.CharField(max_length=200)
-    sku = models.CharField(max_length=50, unique=True)
+    sku = models.CharField(max_length=50)
     category = models.CharField(max_length=100)
     stock = models.PositiveIntegerField(default=0)
     min_stock = models.PositiveIntegerField(default=0)
@@ -12,6 +18,10 @@ class Product(models.Model):
 
     class Meta:
         ordering = ["name"]
+        constraints = [
+            # el SKU ya no es único global, sino único por tenant
+            models.UniqueConstraint(fields=["tenant", "sku"], name="unique_sku_per_tenant"),
+        ]
 
     @property
     def status(self):
