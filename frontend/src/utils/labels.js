@@ -1,9 +1,11 @@
 export const ROLE_LABELS = {
+  propietario: 'Propietario',
   administrador: 'Administrador',
   vendedor: 'Vendedor',
   almacen: 'Almacén',
 };
 export const ROLE_DESCRIPTIONS = {
+  propietario: 'Acceso completo a todos los módulos y negocios.',
   administrador: 'Acceso completo al negocio y gestión de usuarios.',
   vendedor: 'Consulta catálogo y existencias; registra y gestiona pedidos.',
   almacen: 'Gestiona productos, entradas, salidas y movimientos de inventario.',
