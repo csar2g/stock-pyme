@@ -2,17 +2,26 @@ from decimal import Decimal
 from django.db import models
 
 
+NEXT = {
+    "por_confirmar": "por_preparar",
+    "por_preparar": "en_preparacion",
+    "en_preparacion": "entregado",
+}
+
 class Order(models.Model):
     class Status(models.TextChoices):
-        PENDIENTE = "pendiente", "Pendiente"
+        POR_CONFIRMAR = "por_confirmar", "Por confirmar"
+        POR_PREPARAR = "por_preparar", "Por preparar"
+        EN_PREPARACION = "en_preparacion", "En preparación"
         ENTREGADO = "entregado", "Entregado"
         CANCELADO = "cancelado", "Cancelado"
+
 
     tenant = models.ForeignKey("tenants.Tenant", on_delete=models.CASCADE, related_name="orders")
     number = models.PositiveIntegerField()  # consecutivo por tenant
     customer = models.CharField(max_length=200)
     notes = models.TextField(blank=True)
-    status = models.CharField(max_length=20, choices=Status.choices, default=Status.PENDIENTE)
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.POR_CONFIRMAR)
     total = models.DecimalField(max_digits=12, decimal_places=2, default=Decimal("0"))
     created_at = models.DateTimeField(auto_now_add=True)
     delivered_at = models.DateTimeField(null=True, blank=True)

@@ -20,6 +20,7 @@ export const ORDER_STATUS = {
   por_preparar: { label: 'Por preparar', tone: 'warning' },
   en_preparacion: { label: 'En preparación', tone: 'success' },
   entregado: { label: 'Entregado', tone: 'neutral' },
+  cancelado: { label: 'Cancelado', tone: 'danger' },
 };
 export const MOVEMENT_TYPE = {
   entrada: { label: 'Entrada', tone: 'success' },

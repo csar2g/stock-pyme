@@ -10,7 +10,7 @@ from rest_framework.response import Response
 
 from apps.inventario.models import Product
 from apps.inventario.utils import get_user_tenant
-from .models import Order
+from .models import Order, NEXT
 from .serializers import OrderCreateSerializer, OrderSerializer
 
 
@@ -46,7 +46,9 @@ class OrderViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin,
             qs = qs.filter(cond)
 
         status = p.get("status")
-        if status in Order.Status.values:
+        if status == "pendientes":
+            qs = qs.exclude(status__in=[Order.Status.ENTREGADO, Order.Status.CANCELADO])
+        elif status in Order.Status.values:
             qs = qs.filter(status=status)
 
         day = parse_date(p.get("date", ""))
@@ -63,30 +65,35 @@ class OrderViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin,
     @action(detail=False, methods=["get"])
     def summary(self, request):
         qs = self.base_queryset()
+        done = [Order.Status.ENTREGADO, Order.Status.CANCELADO]
         return Response({
             "total": qs.count(),
-            "pending": qs.filter(status=Order.Status.PENDIENTE).count(),
+            "pending": qs.exclude(status__in=done).count(),
             "delivered": qs.filter(status=Order.Status.ENTREGADO).count(),
         })
 
     @action(detail=True, methods=["post"])
-    def deliver(self, request, pk=None):
+    def advance(self, request, pk=None):
         order = self.get_object()
-        if order.status != Order.Status.PENDIENTE:
-            raise ValidationError({"detail": "Solo se pueden entregar pedidos pendientes."})
-        order.status = Order.Status.ENTREGADO
-        order.delivered_at = timezone.now()
-        order.save(update_fields=["status", "delivered_at"])
+        nxt = NEXT.get(order.status)
+        if nxt is None:
+            raise ValidationError({"detail": "Este pedido ya no puede avanzar de estado."})
+        order.status = nxt
+        fields = ["status"]
+        if nxt == Order.Status.ENTREGADO:
+            order.delivered_at = timezone.now()
+            fields.append("delivered_at")
+        order.save(update_fields=fields)
         return Response(OrderSerializer(order).data)
 
     @action(detail=True, methods=["post"])
     def cancel(self, request, pk=None):
         order = self.get_object()
-        if order.status != Order.Status.PENDIENTE:
-            raise ValidationError({"detail": "Solo se pueden cancelar pedidos pendientes."})
+        if order.status not in NEXT:  # solo los que aún no se entregan
+            raise ValidationError({"detail": "Solo se pueden cancelar pedidos que no estén entregados o cancelados."})
         with transaction.atomic():
             for item in order.items.all():
-                if item.product_id:  # devuelve el stock
+                if item.product_id:
                     Product.objects.filter(pk=item.product_id).update(stock=F("stock") + item.quantity)
             order.status = Order.Status.CANCELADO
             order.save(update_fields=["status"])
