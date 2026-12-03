@@ -6,6 +6,9 @@ from rest_framework import serializers
 from apps.inventario.models import Product
 from .models import Order, OrderItem
 
+from apps.movimientos.models import Movement
+from apps.movimientos.services import apply_movement
+
 
 class OrderItemSerializer(serializers.ModelSerializer):
     subtotal = serializers.DecimalField(max_digits=12, decimal_places=2, read_only=True)
@@ -79,8 +82,10 @@ class OrderCreateSerializer(serializers.Serializer):
                     order=order, product=p, product_name=p.name, sku=p.sku,
                     quantity=qty, unit_price=p.price,
                 )
-                p.stock -= qty
-                p.save(update_fields=["stock"])
+                apply_movement(
+                    tenant=tenant, product=p, type=Movement.Type.SALIDA, delta=-qty,
+                    user=self.context.get("user"), reference=f"Pedido #{order.number}",
+                )
                 total += p.price * qty
 
             order.total = total

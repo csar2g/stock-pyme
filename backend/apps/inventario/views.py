@@ -4,6 +4,10 @@ from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
+from django.db import transaction
+from rest_framework.exceptions import ValidationError
+from apps.movimientos.models import Movement
+from apps.movimientos.services import apply_movement
 
 from .utils import get_user_tenant
 from .models import Product
@@ -74,8 +78,18 @@ class ProductViewSet(viewsets.ModelViewSet):
 
     @action(detail=True, methods=["post"])
     def adjust(self, request, pk=None):
-        product = self.get_object()  # ya viene filtrado por tenant
-        qty = int(request.data.get("quantity", 0))
-        product.stock = max(0, product.stock + qty)
-        product.save(update_fields=["stock"])
+        """Body: {"quantity": 5} suma, {"quantity": -3} resta."""
+        try:
+            qty = int(request.data.get("quantity", 0))
+        except (TypeError, ValueError):
+            raise ValidationError({"detail": "Cantidad inválida."})
+        if qty == 0:
+            raise ValidationError({"detail": "La cantidad no puede ser 0."})
+
+        with transaction.atomic():
+            product = Product.objects.select_for_update().get(pk=self.get_object().pk)
+            apply_movement(
+                tenant=product.tenant, product=product, type=Movement.Type.AJUSTE, delta=qty,
+                user=request.user, notes="Ajuste rápido desde inventario",
+            )
         return Response(ProductSerializer(product, context={"request": request}).data)
