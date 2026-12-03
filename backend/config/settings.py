@@ -225,8 +225,8 @@ SIMPLE_JWT = {
     'REFRESH_TOKEN_LIFETIME': timedelta(days=14),
 }
 CORS_ALLOWED_ORIGINS = [
-    "https://stock-pyme.vercel.app",   # el dominio EXACTO de tu front
-]
+    "https://stock-pyme.vercel.app",]
+
 CSRF_TRUSTED_ORIGINS = [
     "https://stock-pyme.vercel.app",
 ]
