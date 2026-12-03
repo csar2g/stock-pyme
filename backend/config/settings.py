@@ -54,9 +54,12 @@ INSTALLED_APPS = [
     'apps.tenants.apps.TenantsConfig',
     'apps.pedidos',
     'apps.catalogo',
+    'apps.usuarios',
+    'corsheaers'
 ]
 
 MIDDLEWARE = [
+    "corsheaders.middleware.CorsMiddleware",
     'django.middleware.security.SecurityMiddleware',
     'whitenoise.middleware.WhiteNoiseMiddleware',
     'corsheaders.middleware.CorsMiddleware',
@@ -223,3 +226,9 @@ SIMPLE_JWT = {
     'ACCESS_TOKEN_LIFETIME': timedelta(hours=8),
     'REFRESH_TOKEN_LIFETIME': timedelta(days=14),
 }
+CORS_ALLOWED_ORIGINS = [
+    "https://stock-pyme.vercel.app",   # el dominio EXACTO de tu front
+]
+CSRF_TRUSTED_ORIGINS = [
+    "https://stock-pyme.vercel.app",
+]
