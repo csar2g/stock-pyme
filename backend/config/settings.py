@@ -54,7 +54,7 @@ INSTALLED_APPS = [
     'apps.tenants.apps.TenantsConfig',
     'apps.pedidos',
     'apps.catalogo',
-    'corsheaers'
+    'corsheaders'
 ]
 
 MIDDLEWARE = [
