@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
+import { ConfirmModal } from '@/components/ui/ConfirmModal';
 import { Modal } from '@/components/ui/Modal';
 import { advanceOrder, cancelOrder, getOrder } from '@/services/orders';
 import { formatCurrency, formatShortDate, formatTime } from '@/utils/format';
@@ -12,6 +13,7 @@ export function OrderDetailModal({ orderId, onClose, onChanged }) {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [confirmCancel, setConfirmCancel] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -25,8 +27,7 @@ export function OrderDetailModal({ orderId, onClose, onChanged }) {
     };
   }, [orderId]);
 
-  const run = async (fn, confirmText) => {
-    if (confirmText && !window.confirm(confirmText)) return;
+  const run = async (fn) => {
     setBusy(true);
     setError('');
     try {
@@ -65,7 +66,7 @@ export function OrderDetailModal({ orderId, onClose, onChanged }) {
 				  type="button"
 				  className="btn-ghost btn-danger-ghost"
 				  disabled={busy}
-				  onClick={() => run(cancelOrder, '¿Cancelar este pedido? El stock se devolverá al inventario.')}
+          onClick={() => setConfirmCancel(true)}
 				>
 				  Cancelar pedido
 				</button>
@@ -135,6 +136,19 @@ export function OrderDetailModal({ orderId, onClose, onChanged }) {
             <strong>{formatCurrency(Number(order.total))}</strong>
           </div>
         </>
+      )}
+      {confirmCancel && (
+        <ConfirmModal
+          title="Cancelar pedido"
+          message="¿Quieres cancelar este pedido? El stock se devolverá al inventario."
+          confirmLabel="Cancelar pedido"
+          danger
+          onClose={() => setConfirmCancel(false)}
+          onConfirm={async () => {
+            await run(cancelOrder);
+            setConfirmCancel(false);
+          }}
+        />
       )}
     </Modal>
   );

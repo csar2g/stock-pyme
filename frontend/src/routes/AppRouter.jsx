@@ -83,7 +83,7 @@ export function AppRouter() {
       {/* Rutas inexistentes */}
       <Route
         path="*"
-        element={<Navigate to="/" replace />}
+        element={<Navigate to="/login" replace />}
       />
 
     </Routes>

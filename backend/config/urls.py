@@ -17,8 +17,13 @@ Including another URLconf
 from django.contrib import admin
 from django.urls import path, include
 
+from apps.tenants.views import TenantRegistrationView
+from .views import health_check
+
 urlpatterns = [
+    path('api/health/', health_check, name='health-check'),
     path('admin/', admin.site.urls),
+    path('api/tenants/register/', TenantRegistrationView.as_view(), name='tenant-register'),
     path('api/users/', include('apps.gestion_usuarios.urls')),
     path('api/inventario/', include('apps.inventario.urls')),
     path('api/movimientos/', include('apps.movimientos.urls')),

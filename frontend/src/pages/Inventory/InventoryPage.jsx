@@ -8,9 +8,11 @@ import { Pagination } from '@/components/ui/Pagination';
 import { ProductCell } from '@/components/ui/ProductCell';
 import { StatCard } from '@/components/ui/StatCard';
 import { Tabs } from '@/components/ui/Tabs';
-import { ExportButton, FilterSelect, SearchInput, Toolbar } from '@/components/ui/Toolbar';
+import { FilterSelect, SearchInput, Toolbar } from '@/components/ui/Toolbar';
 import { STOCK_STATUS } from '@/utils/labels';
-import { adjustStock, getCategories, getProducts, getSummary } from '@/services/inventory';
+import { getCategories, getProducts, getSummary } from '@/services/inventory';
+import { NewMovementModal } from '@/pages/Movements/NewMovementModal';
+import { StockAdjustmentModal } from './StockAdjustmentModal';
 import '@/components/ui/ListPage.css';
 
 const PAGE_SIZE = 10;
@@ -30,6 +32,8 @@ export function InventoryPage() {
   const [debouncedQuery, setDebouncedQuery] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [creatingMovement, setCreatingMovement] = useState(false);
+  const [adjustingProduct, setAdjustingProduct] = useState(null);
 
   // Debounce de la búsqueda
   useEffect(() => {
@@ -75,15 +79,6 @@ export function InventoryPage() {
     loadProducts();
   }, [loadProducts]);
 
-  const handleAdjust = async (product) => {
-    const value = window.prompt(`Ajustar stock de "${product.name}" (ej: 5 o -3):`);
-    const qty = Number(value);
-    if (!value || Number.isNaN(qty) || qty === 0) return;
-    await adjustStock(product.id, qty);
-    loadProducts();
-    loadSummary();
-  };
-
   const columns = [
     {
       key: 'name',
@@ -106,7 +101,7 @@ export function InventoryPage() {
       key: 'actions',
       header: 'Acciones',
       render: (p) => (
-        <button type="button" className="link-action" onClick={() => handleAdjust(p)}>
+      <button type="button" className="link-action" onClick={() => setAdjustingProduct(p)}>
           Ajustar
         </button>
       ),
@@ -119,7 +114,7 @@ export function InventoryPage() {
         title="Inventario"
         subtitle="Consulta tus existencias y anticipa lo que necesitas reponer."
         action={
-          <Button size="lg" icon={<Plus size={16} />}>
+          <Button size="lg" icon={<Plus size={16} />} onClick={() => setCreatingMovement(true)}>
             Registrar movimiento
           </Button>
         }
@@ -182,7 +177,6 @@ export function InventoryPage() {
               { value: 'agotado', label: 'Agotado' },
             ]}
           />
-          <ExportButton />
         </Toolbar>
 
         {error && <p className="text-danger">No se pudo cargar el inventario: {error}</p>}
@@ -203,6 +197,29 @@ export function InventoryPage() {
           onChange={setPage}
         />
       </section>
+
+      {creatingMovement && (
+        <NewMovementModal
+          onClose={() => setCreatingMovement(false)}
+          onCreated={() => {
+            setCreatingMovement(false);
+            loadProducts();
+            loadSummary();
+          }}
+        />
+      )}
+
+      {adjustingProduct && (
+        <StockAdjustmentModal
+          product={adjustingProduct}
+          onClose={() => setAdjustingProduct(null)}
+          onUpdated={() => {
+            setAdjustingProduct(null);
+            loadProducts();
+            loadSummary();
+          }}
+        />
+      )}
     </>
   );
 }

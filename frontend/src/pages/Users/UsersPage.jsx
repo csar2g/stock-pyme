@@ -13,9 +13,11 @@ import {
 import { Avatar } from '@/components/ui/Avatar';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
+import { Modal } from '@/components/ui/Modal';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { SearchInput, FilterSelect } from '@/components/ui/Toolbar';
 import { TextField } from '@/components/ui/TextField';
+import { createUser, getUsers, updateUserRole } from '@/services/users';
 
 import { useAuth } from '@/context/AuthContext';
 
@@ -27,9 +29,7 @@ import {
 
 import './UsersPage.css';
 
-const API_URL = import.meta.env.VITE_API_URL;
-
-const ROLES = Object.keys(ROLE_LABELS);
+const ROLES = Object.keys(ROLE_LABELS).filter((role) => role !== 'propietario');
 
 export function UsersPage() {
   const { user: me } = useAuth();
@@ -40,6 +40,9 @@ export function UsersPage() {
   // Estados de carga
   const [loading, setLoading] = useState(true);
   const [creating, setCreating] = useState(false);
+  const [modalMode, setModalMode] = useState(null);
+  const [selectedUser, setSelectedUser] = useState(null);
+  const [modalError, setModalError] = useState('');
 
   // Errores de la API
   const [apiError, setApiError] = useState('');
@@ -51,59 +54,20 @@ export function UsersPage() {
   // Formulario
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
   const [role, setRole] = useState('vendedor');
 
   const [errors, setErrors] = useState({});
 
-  // Obtener token JWT
-  function getToken() {
-    return localStorage.getItem('access_token');
-  }
-
-  // Consultar usuarios desde Django
   useEffect(() => {
     async function fetchUsers() {
       try {
         setLoading(true);
         setApiError('');
-
-        const token = getToken();
-
-        if (!token) {
-          setApiError(
-            'No se encontró una sesión activa.'
-          );
-          return;
-        }
-
-        const response = await fetch(
-          `${API_URL}/api/users/`,
-          {
-            method: 'GET',
-            headers: {
-              Authorization: `Bearer ${token}`,
-              'Content-Type': 'application/json',
-            },
-          }
-        );
-
-        const data = await response.json();
-
-        if (!response.ok) {
-          throw new Error(
-            data.detail ||
-            'No se pudieron cargar los usuarios.'
-          );
-        }
-
-        // Compatible con respuestas paginadas
+        const data = await getUsers();
         const users = Array.isArray(data)
           ? data
           : data.results || [];
-
         setList(users);
-
       } catch (error) {
         setApiError(
           error.message ||
@@ -140,17 +104,19 @@ export function UsersPage() {
     (u) => u.status === 'activo'
   ).length;
 
-  const disabled = list.filter(
-    (u) => u.status === 'desactivado'
+  const invitations = list.filter(
+    (u) => u.status === 'invitacion_enviada'
   ).length;
 
   // Limpiar formulario
   function handleCancel() {
     setName('');
     setEmail('');
-    setPassword('');
     setRole('vendedor');
     setErrors({});
+    setModalError('');
+    setSelectedUser(null);
+    setModalMode(null);
   }
 
   // Validar formulario
@@ -166,7 +132,7 @@ export function UsersPage() {
         'Escribe un correo electrónico válido.';
     }
 
-    if (
+    if (modalMode === 'create' &&
       list.some(
         (u) =>
           u.email.toLowerCase() ===
@@ -175,11 +141,6 @@ export function UsersPage() {
     ) {
       next.email =
         'Ya existe una cuenta con este correo.';
-    }
-
-    if (password.length < 8) {
-      next.password =
-        'La contraseña debe tener al menos 8 caracteres.';
     }
 
     if (!ROLES.includes(role)) {
@@ -191,11 +152,9 @@ export function UsersPage() {
     return Object.keys(next).length === 0;
   }
 
-  // Crear usuario en Django
   async function handleSubmit(e) {
     e.preventDefault();
-
-    setApiError('');
+    setModalError('');
 
     if (!validateForm()) {
       return;
@@ -204,66 +163,45 @@ export function UsersPage() {
     try {
       setCreating(true);
 
-      const token = getToken();
-
-      if (!token) {
-        setApiError(
-          'Tu sesión ha expirado. Inicia sesión nuevamente.'
-        );
-        return;
-      }
-
-      const response = await fetch(
-        `${API_URL}/api/users/`,
-        {
-          method: 'POST',
-          headers: {
-            Authorization: `Bearer ${token}`,
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            name: name.trim(),
-            email: email.trim().toLowerCase(),
-            password,
-            role,
-          }),
-        }
-      );
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        setErrors({
-          name: data.name,
-          email: data.email,
-          password: Array.isArray(data.password)
-            ? data.password.join(' ')
-            : data.password,
-          role: data.role,
+      if (modalMode === 'edit' && selectedUser) {
+        const result = await updateUserRole(selectedUser.id, role);
+        setList((prev) => prev.map((item) => (
+          item.id === selectedUser.id ? { ...item, role: result.role || role } : item
+        )));
+      } else {
+        const created = await createUser({
+          name: name.trim(),
+          email: email.trim().toLowerCase(),
+          role,
         });
-
-        setApiError(
-          data.detail ||
-          'No se pudo crear el usuario.'
-        );
-
-        return;
+        setList((prev) => [...prev, created]);
       }
-
-      // Agregar el usuario creado a la lista
-      setList((prev) => [...prev, data]);
-
-      // Limpiar formulario
       handleCancel();
-
     } catch (error) {
-      setApiError(
-        error.message ||
-        'Error al conectar con el servidor.'
-      );
+      setModalError(error.message || 'No se pudo guardar el usuario.');
     } finally {
       setCreating(false);
     }
+  }
+
+  function openCreateModal() {
+    setName('');
+    setEmail('');
+    setRole('vendedor');
+    setErrors({});
+    setModalError('');
+    setSelectedUser(null);
+    setModalMode('create');
+  }
+
+  function openEditModal(targetUser) {
+    setSelectedUser(targetUser);
+    setName(targetUser.name || '');
+    setEmail(targetUser.email || '');
+    setRole(targetUser.role || 'vendedor');
+    setErrors({});
+    setModalError('');
+    setModalMode('edit');
   }
 
   return (
@@ -272,9 +210,10 @@ export function UsersPage() {
         title="Gestión de usuarios"
         subtitle="Dale a cada persona el acceso que necesita para trabajar."
         action={
-          <span className="users__admin-tag">
-            Solo para administradores
-          </span>
+          <div className="users__header-actions">
+            <span className="users__admin-tag">Solo para administradores</span>
+            <Button icon={<UserPlus size={16} />} onClick={openCreateModal}>Crear usuario</Button>
+          </div>
         }
       />
 
@@ -302,9 +241,9 @@ export function UsersPage() {
         <div className="card users__stat">
           <Users size={20} />
 
-          <strong>{disabled}</strong>
+          <strong>{invitations}</strong>
 
-          <span>Cuentas desactivadas</span>
+          <span>Invitaciones pendientes</span>
         </div>
       </section>
 
@@ -426,11 +365,7 @@ export function UsersPage() {
                             type="button"
                             aria-label={`Editar a ${u.name}`}
                             title="Editar usuario"
-                            onClick={() => {
-                              setApiError(
-                                'La edición de usuarios todavía no está implementada.'
-                              );
-                            }}
+                            onClick={() => openEditModal(u)}
                           >
                             <Pencil size={16} />
                           </button>
@@ -492,126 +427,61 @@ export function UsersPage() {
           </section>
         </div>
 
-        {/* Formulario para crear usuarios */}
-        <form
-          className="card users__form"
-          onSubmit={handleSubmit}
-          noValidate
-        >
+        <section className="card users__form">
           <div className="users__form-head">
             <div>
-              <h2 className="card__title">
-                Crear cuenta
-              </h2>
-
-              <p className="card__subtitle">
-                Agrega a alguien a tu equipo.
-              </p>
+              <h2 className="card__title">Invitaciones del equipo</h2>
+              <p className="card__subtitle">Da acceso a las personas que trabajan en tu negocio.</p>
             </div>
-
-            <span className="users__form-icon">
-              <UserPlus size={18} />
-            </span>
           </div>
-
-          <TextField
-            label="Nombre completo"
-            placeholder="Elena Ramírez"
-            value={name}
-            onChange={(e) =>
-              setName(e.target.value)
-            }
-            error={errors.name}
-          />
-
-          <TextField
-            label="Correo electrónico"
-            type="email"
-            placeholder="elena@laesquina.mx"
-            value={email}
-            onChange={(e) =>
-              setEmail(e.target.value)
-            }
-            error={errors.email}
-          />
-
-          <TextField
-            label="Contraseña"
-            type="password"
-            placeholder="Mínimo 8 caracteres"
-            value={password}
-            onChange={(e) =>
-              setPassword(e.target.value)
-            }
-            error={errors.password}
-          />
-
-          <fieldset className="users__roles">
-            <legend>Rol de la cuenta</legend>
-
-            {ROLES.map((r) => (
-              <label
-                key={r}
-                className={`users__role ${
-                  role === r ? 'is-selected' : ''
-                }`}
-              >
-                <input
-                  type="radio"
-                  name="role"
-                  value={r}
-                  checked={role === r}
-                  onChange={() => setRole(r)}
-                />
-
-                <span>
-                  <strong>
-                    {ROLE_LABELS[r]}
-                  </strong>
-
-                  <small>
-                    {ROLE_DESCRIPTIONS[r]}
-                  </small>
-                </span>
-              </label>
-            ))}
-          </fieldset>
-
-          {errors.role && (
-            <p className="users__error">
-              {errors.role}
-            </p>
-          )}
-
-          <p className="users__hint">
-            La cuenta se creará directamente. El usuario
-            podrá iniciar sesión con su correo y contraseña.
-            No se enviará ningún correo.
-          </p>
-
-          <Button
-            type="submit"
-            size="lg"
-            fullWidth
-            disabled={creating}
-            icon={<UserPlus size={16} />}
-          >
-            {creating
-              ? 'Creando cuenta...'
-              : 'Crear cuenta'}
-          </Button>
-
-          <Button
-            type="button"
-            variant="ghost"
-            fullWidth
-            onClick={handleCancel}
-            disabled={creating}
-          >
-            Cancelar
-          </Button>
-        </form>
+          <p className="users__hint">Las personas recibirán un correo para activar su cuenta y definir una contraseña.</p>
+          <Button icon={<UserPlus size={16} />} onClick={openCreateModal}>Invitar usuario</Button>
+        </section>
       </div>
+
+      {modalMode && (
+        <Modal
+          title={modalMode === 'create' ? 'Invitar usuario' : 'Editar rol'}
+          subtitle={modalMode === 'create' ? 'Agrega una persona al equipo de este negocio.' : `Actualiza los permisos de ${selectedUser?.name || 'este usuario'}.`}
+          onClose={handleCancel}
+          footer={(
+            <>
+              <button type="button" className="btn-ghost" onClick={handleCancel} disabled={creating}>Cancelar</button>
+              <Button type="submit" form="user-modal-form" disabled={creating}>
+                {creating ? 'Guardando…' : modalMode === 'create' ? 'Enviar invitación' : 'Guardar cambios'}
+              </Button>
+            </>
+          )}
+        >
+          <form id="user-modal-form" className="users__modal-form" onSubmit={handleSubmit} noValidate>
+            {modalMode === 'create' ? (
+              <>
+                <TextField label="Nombre completo" placeholder="Elena Ramírez" value={name} onChange={(e) => setName(e.target.value)} error={errors.name} />
+                <TextField label="Correo electrónico" type="email" placeholder="elena@laesquina.mx" value={email} onChange={(e) => setEmail(e.target.value)} error={errors.email} />
+              </>
+            ) : (
+              <div className="users__modal-person">
+                <strong>{selectedUser?.name}</strong>
+                <span>{selectedUser?.email}</span>
+                <small>Rol actual: {ROLE_LABELS[selectedUser?.role] || selectedUser?.role}</small>
+              </div>
+            )}
+
+            <fieldset className="users__roles">
+              <legend>Rol de la cuenta</legend>
+              {ROLES.map((r) => (
+                <label key={r} className={`users__role ${role === r ? 'is-selected' : ''}`}>
+                  <input type="radio" name="role" value={r} checked={role === r} onChange={() => setRole(r)} />
+                  <span><strong>{ROLE_LABELS[r]}</strong><small>{ROLE_DESCRIPTIONS[r]}</small></span>
+                </label>
+              ))}
+            </fieldset>
+            {errors.role && <p className="users__error">{errors.role}</p>}
+            {modalMode === 'create' && <p className="users__hint">Se enviará una invitación por correo para que la persona active su cuenta.</p>}
+            {modalError && <p className="users__error" role="alert">{modalError}</p>}
+          </form>
+        </Modal>
+      )}
     </>
   );
 }

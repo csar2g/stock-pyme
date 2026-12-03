@@ -4,6 +4,7 @@
 .env
 .env.*
 *.env
+!**/.env.example
 
 # ==============================
 # Python
@@ -91,3 +92,4 @@ htmlcov/
 *.swp
 *.swo
 
+.github
