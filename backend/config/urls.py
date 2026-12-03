@@ -24,5 +24,5 @@ urlpatterns = [
     path('api/movimientos/', include('apps.movimientos.urls')),
     #path('', include('apps.panel_principal.urls')),
     path('api/pedidos/', include('apps.pedidos.urls')),
-    #path('', include('apps.catalogo.urls'))
+    path('api/catalogo/', include('apps.catalogo.urls'))
 ]

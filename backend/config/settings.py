@@ -43,6 +43,7 @@ INSTALLED_APPS = [
     'apps.panel_principal',
     'apps.tenants.apps.TenantsConfig',
     'apps.pedidos',
+    'apps.catalogo',
 ]
 
 MIDDLEWARE = [

@@ -6,9 +6,9 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
 
+from apps.inventario.models import Product
 from apps.inventario.utils import get_user_tenant
-from apps.catalogo.models import Category
-from .models import Product
+from .models import Category
 from .serializers import CatalogProductSerializer, CategorySerializer
 
 class CatalogPagination(PageNumberPagination):
