@@ -12,6 +12,8 @@ from apps.inventario.models import Product
 from apps.inventario.utils import get_user_tenant
 from .models import Order, NEXT
 from .serializers import OrderCreateSerializer, OrderSerializer
+from apps.movimientos.models import Movement
+from apps.movimientos.services import apply_movement
 
 
 class OrderPagination(PageNumberPagination):
@@ -57,7 +59,7 @@ class OrderViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin,
         return qs
 
     def create(self, request, *args, **kwargs):
-        serializer = OrderCreateSerializer(data=request.data, context={"tenant": self.get_tenant()})
+        serializer = OrderCreateSerializer(data=request.data, context={"tenant": self.get_tenant(), "user": request.user})
         serializer.is_valid(raise_exception=True)
         order = serializer.save()
         return Response(OrderSerializer(order).data, status=201)
