@@ -22,7 +22,7 @@ urlpatterns = [
     path('api/users/', include('apps.gestion_usuarios.urls')),
     path('api/inventario/', include('apps.inventario.urls')),
     path('api/movimientos/', include('apps.movimientos.urls')),
-    #path('', include('apps.panel_principal.urls')),
+    path('api/panel/', include('apps.panel_principal.urls')),
     path('api/pedidos/', include('apps.pedidos.urls')),
-    #path('', include('apps.catalogo.urls'))
+    path('api/catalogo/', include('apps.catalogo.urls'))
 ]

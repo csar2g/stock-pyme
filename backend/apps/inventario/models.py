@@ -1,6 +1,5 @@
 from django.db import models
 
-
 class Product(models.Model):
     tenant = models.ForeignKey(
         "tenants.Tenant",
@@ -34,3 +33,4 @@ class Product(models.Model):
 
     def __str__(self):
         return f"{self.name} ({self.sku})"
+

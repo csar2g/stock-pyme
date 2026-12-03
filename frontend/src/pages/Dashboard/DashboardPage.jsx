@@ -1,3 +1,4 @@
+import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   AlertTriangle,
@@ -13,59 +14,81 @@ import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { ProductCell } from '@/components/ui/ProductCell';
-import { ProductIcon } from '@/components/ui/ProductIcon';
 import { StatCard } from '@/components/ui/StatCard';
 import { useAuth } from '@/context/AuthContext';
-import { business, findProduct, movements, orders, products, summary } from '@/data/mock';
-import {
-  formatCurrency,
-  formatShortDateTime,
-  formatSignedQuantity,
-  formatTime,
-  getStockStatus,
-} from '@/utils/format';
+import { getDashboard } from '@/services/dashboard';
+import { formatCurrency, formatShortDateTime, formatSignedQuantity, formatTime } from '@/utils/format';
 import { MOVEMENT_TYPE, ORDER_STATUS, STOCK_STATUS } from '@/utils/labels';
+import { NewMovementModal } from '../Movements/NewMovementModal';
 import './DashboardPage.css';
+
+const EMPTY = {
+  business_name: '',
+  summary: { products: 0, low_stock: 0, out_of_stock: 0, pending_orders: 0 },
+  low_stock: [],
+  pending_orders: [],
+  recent_movements: [],
+};
+
 export function DashboardPage() {
   const { user } = useAuth();
-  const firstName = user?.name.split(' ')[0] ?? '';
-  const lowStock = products
-    .map((p) => ({ ...p, status: getStockStatus(p.stock, p.minStock) }))
-    .filter((p) => p.status !== 'disponible')
-    .sort((a, b) => a.stock - b.stock);
-  const outOfStock = lowStock.filter((p) => p.status === 'agotado').length;
-  const pending = orders.filter((o) => o.status !== 'entregado');
-  const recent = movements.slice(0, 3);
+  const firstName = user?.name?.split(' ')[0] ?? '';
+
+  const [data, setData] = useState(EMPTY);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+  const [creating, setCreating] = useState(false);
+
+  const load = useCallback(async () => {
+    setError(null);
+    try {
+      setData(await getDashboard());
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const { summary, low_stock: lowStock, pending_orders: pending, recent_movements: recent } = data;
+  const belowMin = summary.low_stock - summary.out_of_stock;
+
   return (
     <>
       <PageHeader
-        title={`Buen día, ${firstName}`}
-        subtitle={`Esto es lo que necesita tu atención en ${business.shortName}.`}
+        title={`Buen día${firstName ? `, ${firstName}` : ''}`}
+        subtitle={`Esto es lo que necesita tu atención${data.business_name ? ` en ${data.business_name}` : ''}.`}
         action={
-          <Button size="lg" icon={<Plus size={16} />}>
+          <Button size="lg" icon={<Plus size={16} />} onClick={() => setCreating(true)}>
             Registrar movimiento
           </Button>
         }
       />
 
+      {error && <p className="text-danger">No se pudo cargar el panel: {error}</p>}
+
       <section className="stats-grid" aria-label="Resumen">
         <StatCard
           label="Productos en catálogo"
-          value={summary.catalog.products}
+          value={summary.products}
           hint="Productos activos"
           icon={<Package size={16} />}
         />
         <StatCard
           label="Productos por agotarse"
-          value={lowStock.length}
+          value={summary.low_stock}
           icon={<AlertTriangle size={16} />}
           iconTone="warning"
-          hint={`${outOfStock} sin existencias`}
+          hint={`${summary.out_of_stock} sin existencias`}
           hintTone="warning"
         />
         <StatCard
           label="Pedidos pendientes"
-          value={pending.length}
+          value={summary.pending_orders}
           hint="Por atender"
           icon={<ShoppingBag size={16} />}
         />
@@ -82,43 +105,57 @@ export function DashboardPage() {
               Ver inventario →
             </Link>
           </div>
-          <p className="dashboard__alert">
-            <AlertTriangle size={14} />
-            {outOfStock} producto agotado y {lowStock.length - outOfStock} por debajo del mínimo.
-          </p>
-          <table className="dashboard__table">
-            <thead>
-              <tr>
-                <th>Producto</th>
-                <th>Disponible</th>
-                <th>Mínimo</th>
-                <th>Estado</th>
-              </tr>
-            </thead>
-            <tbody>
-              {lowStock.map((p) => (
-                <tr key={p.id}>
-                  <td>
-                    <ProductCell name={p.name} sku={p.sku} icon={<ProductIcon name={p.icon} />} />
-                  </td>
-                  <td>
-                    <strong className={p.status === 'agotado' ? 'text-danger' : ''}>{p.stock} un.</strong>
-                  </td>
-                  <td className="muted">{p.minStock} un.</td>
-                  <td>
-                    <Badge tone={STOCK_STATUS[p.status].tone}>{STOCK_STATUS[p.status].label}</Badge>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+
+          {loading ? (
+            <p className="muted">Cargando…</p>
+          ) : lowStock.length === 0 ? (
+            <p className="muted">Todo tu inventario está sobre el mínimo. 🎉</p>
+          ) : (
+            <>
+              <p className="dashboard__alert">
+                <AlertTriangle size={14} />
+                {summary.out_of_stock} {summary.out_of_stock === 1 ? 'producto agotado' : 'productos agotados'} y{' '}
+                {belowMin} por debajo del mínimo.
+              </p>
+              <table className="dashboard__table">
+                <thead>
+                  <tr>
+                    <th>Producto</th>
+                    <th>Disponible</th>
+                    <th>Mínimo</th>
+                    <th>Estado</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {lowStock.map((p) => (
+                    <tr key={p.id}>
+                      <td>
+                        <ProductCell name={p.name} sku={p.sku} icon={<Package size={16} />} />
+                      </td>
+                      <td>
+                        <strong className={p.status === 'agotado' ? 'text-danger' : ''}>{p.stock} un.</strong>
+                      </td>
+                      <td className="muted">{p.min_stock} un.</td>
+                      <td>
+                        <Badge tone={STOCK_STATUS[p.status].tone}>{STOCK_STATUS[p.status].label}</Badge>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </>
+          )}
         </section>
 
         <section className="card dashboard__pending">
           <div className="card__header">
             <h2 className="card__title">Pedidos pendientes</h2>
-            <p className="card__subtitle">{pending.length} pedidos necesitan seguimiento.</p>
+            <p className="card__subtitle">
+              {summary.pending_orders} {summary.pending_orders === 1 ? 'pedido necesita' : 'pedidos necesitan'}{' '}
+              seguimiento.
+            </p>
           </div>
+          {!loading && pending.length === 0 && <p className="muted">No tienes pedidos pendientes.</p>}
           <ul className="dashboard__orders">
             {pending.map((o) => (
               <li key={o.id}>
@@ -127,13 +164,13 @@ export function DashboardPage() {
                     <Link to="/pedidos" className="dashboard__order-id">
                       #{o.number}
                     </Link>{' '}
-                    <small>{formatTime(o.createdAt)}</small>
+                    <small>{formatTime(o.created_at)}</small>
                   </span>
-                  <strong>{formatCurrency(o.total)}</strong>
+                  <strong>{formatCurrency(Number(o.total))}</strong>
                 </div>
                 <p>{o.customer}</p>
                 <div className="dashboard__order-bottom">
-                  <small>{o.itemsCount} productos</small>
+                  <small>{o.items_count} productos</small>
                   <Badge tone={ORDER_STATUS[o.status].tone}>{ORDER_STATUS[o.status].label}</Badge>
                 </div>
               </li>
@@ -154,9 +191,9 @@ export function DashboardPage() {
               Ver historial →
             </Link>
           </div>
+          {!loading && recent.length === 0 && <p className="muted">Aún no hay movimientos registrados.</p>}
           <ul className="dashboard__activity-list">
             {recent.map((m) => {
-              const product = findProduct(m.productSku);
               const isEntry = m.type === 'entrada';
               return (
                 <li key={m.id}>
@@ -165,10 +202,10 @@ export function DashboardPage() {
                   </span>
                   <div>
                     <strong>
-                      {MOVEMENT_TYPE[m.type].label} · {product?.name}
+                      {MOVEMENT_TYPE[m.type].label} · {m.product_name}
                     </strong>
                     <small>
-                      {m.responsible} · {formatShortDateTime(m.createdAt)}
+                      {m.responsible_name || '—'} · {formatShortDateTime(m.created_at)}
                     </small>
                   </div>
                   <span className={isEntry ? 'text-success' : ''}>
@@ -203,6 +240,16 @@ export function DashboardPage() {
           <small className="muted">Ampliación R-01 · Esta función aún no está disponible.</small>
         </section>
       </div>
+
+      {creating && (
+        <NewMovementModal
+          onClose={() => setCreating(false)}
+          onCreated={() => {
+            setCreating(false);
+            load(); // actualiza tarjetas, stock bajo y actividad
+          }}
+        />
+      )}
     </>
   );
 }

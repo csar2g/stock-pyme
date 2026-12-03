@@ -1,0 +1,5 @@
+.form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; }
+.check-row { display: flex; align-items: center; gap: 8px; margin: 4px 0 14px; }
+.check-row input { width: 16px; height: 16px; }
+.field-hint { margin: 0; font-size: 0.78rem; color: var(--muted, #64748b); }
+@media (max-width: 600px) { .form-grid { grid-template-columns: 1fr; } }
