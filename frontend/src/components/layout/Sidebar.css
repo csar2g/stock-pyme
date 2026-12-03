@@ -28,8 +28,8 @@
 .sidebar__count { margin-left: auto; font-size: 12px; font-weight: 600; color: var(--color-text-muted); }
 
 .sidebar__user { display: flex; align-items: center; gap: 10px; margin-top: auto; padding-top: 16px; }
-.sidebar__user span { flex: 1; display: flex; flex-direction: column; line-height: 1.25; min-width: 0; }
-.sidebar__user strong { font-size: 13px; font-weight: 600; }
-.sidebar__user small { font-size: 11px; color: var(--color-text-muted); }
+.sidebar__user-details { flex: 1; display: flex; flex-direction: column; line-height: 1.25; min-width: 0; }
+.sidebar__user-details strong { font-size: 13px; font-weight: 600; }
+.sidebar__user-details small { font-size: 11px; color: var(--color-text-muted); }
 .sidebar__user button { display: inline-flex; background: none; border: 0; padding: 4px; color: var(--color-text-muted); }
 .sidebar__user button:hover { color: var(--color-text); }

@@ -118,7 +118,7 @@ export function Sidebar() {
 
         <Avatar name={user.name || user.email} />
 
-        <span>
+        <span className="sidebar__user-details">
 
           <strong>
             {user.name || user.email}

@@ -32,7 +32,10 @@ const EMPTY = {
 
 export function DashboardPage() {
   const { user } = useAuth();
-  const firstName = user?.name?.split(' ')[0] ?? '';
+  const displayName = user?.first_name?.trim() || user?.name?.trim() || '';
+    const firstName = user?.first_name?.trim() || (
+      user?.name && user.name !== user.email ? user.name.split(' ')[0] : ''
+    );
 
   const [data, setData] = useState(EMPTY);
   const [loading, setLoading] = useState(true);
@@ -60,7 +63,7 @@ export function DashboardPage() {
   return (
     <>
       <PageHeader
-        title={`Buen día${firstName ? `, ${firstName}` : ''}`}
+        title={firstName ? `Buen día, ${firstName}` : 'Resumen del negocio'}
         subtitle={`Esto es lo que necesita tu atención${data.business_name ? ` en ${data.business_name}` : ''}.`}
         action={
           <Button size="lg" icon={<Plus size={16} />} onClick={() => setCreating(true)}>

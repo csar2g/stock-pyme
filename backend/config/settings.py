@@ -11,7 +11,9 @@ https://docs.djangoproject.com/en/6.1/ref/settings/
 """
 
 from pathlib import Path
+from datetime import timedelta
 from decouple import config, Csv
+import dj_database_url
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -26,7 +28,14 @@ SECRET_KEY = config('SECRET_KEY')
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = config('DEBUG', default="false", cast=bool)
 
-ALLOWED_HOSTS = config('ALLOWED_HOSTS', default="127.0.0.0,localhost", cast=Csv())
+ALLOWED_HOSTS = [
+    host for host in config(
+        'ALLOWED_HOSTS', default='127.0.0.1,localhost', cast=Csv()
+    ) if host
+]
+render_hostname = config('RENDER_EXTERNAL_HOSTNAME', default='')
+if render_hostname and render_hostname not in ALLOWED_HOSTS:
+    ALLOWED_HOSTS.append(render_hostname)
 
 # Application definition
 
@@ -37,6 +46,7 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
+    'corsheaders',
     'apps.gestion_usuarios',
     'apps.inventario',
     'apps.movimientos',
@@ -48,18 +58,39 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    'whitenoise.middleware.WhiteNoiseMiddleware',
+    'corsheaders.middleware.CorsMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
-    'corsheaders.middleware.CorsMiddleware'
 ]
 
 CORS_ALLOWED_ORIGINS = [
-    'http://localhost:5173',
+    origin for origin in config(
+        'CORS_ALLOWED_ORIGINS',
+        default='http://localhost:5173',
+        cast=Csv(),
+    ) if origin
 ]
+CSRF_TRUSTED_ORIGINS = [
+    origin for origin in config(
+        'CSRF_TRUSTED_ORIGINS', default='', cast=Csv()
+    ) if origin
+]
+
+SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+SESSION_COOKIE_SECURE = config(
+    'SESSION_COOKIE_SECURE', default=not DEBUG, cast=bool
+)
+CSRF_COOKIE_SECURE = config(
+    'CSRF_COOKIE_SECURE', default=not DEBUG, cast=bool
+)
+SECURE_SSL_REDIRECT = config(
+    'SECURE_SSL_REDIRECT', default=not DEBUG, cast=bool
+)
 
 ROOT_URLCONF = 'config.urls'
 TEMPLATES = [
@@ -83,16 +114,26 @@ WSGI_APPLICATION = 'config.wsgi.application'
 # Database
 # https://docs.djangoproject.com/en/6.1/ref/settings/#databases
 
-DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.postgresql',
-        'NAME': config('DB_NAME'),
-        'USER': config('DB_USER'),
-        'PASSWORD': config('DB_PASSWORD'),
-        'HOST': config('DB_HOST'),
-        'PORT': config('DB_PORT'),
+DATABASE_URL = config('DATABASE_URL', default='')
+if DATABASE_URL:
+    DATABASES = {
+        'default': dj_database_url.config(
+            default=DATABASE_URL,
+            conn_max_age=600,
+            ssl_require=not DEBUG,
+        )
     }
-}
+else:
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.postgresql',
+            'NAME': config('DB_NAME', default=''),
+            'USER': config('DB_USER', default=''),
+            'PASSWORD': config('DB_PASSWORD', default=''),
+            'HOST': config('DB_HOST', default='localhost'),
+            'PORT': config('DB_PORT', default='5432'),
+        }
+    }
 
 
 # Password validation
@@ -129,15 +170,42 @@ USE_TZ = True
 # Static files (CSS, JavaScript, Images)
 # https://docs.djangoproject.com/en/6.1/howto/static-files/
 
-STATIC_URL = 'static/'
+STATIC_URL = '/static/'
+STATIC_ROOT = BASE_DIR / 'staticfiles'
+STORAGES = {
+    'default': {
+        'BACKEND': 'django.core.files.storage.FileSystemStorage',
+    },
+    'staticfiles': {
+        'BACKEND': 'whitenoise.storage.CompressedManifestStaticFilesStorage',
+    },
+}
 
 
 # Email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
 
+DEFAULT_FROM_EMAIL = (
+    config('DEFAULT_FROM_EMAIL', default='webmaster@localhost')
+    or 'webmaster@localhost'
+)
+FRONTEND_URL = config('FRONTEND_URL', default='http://localhost:5173').rstrip('/')
+
 MAILERS = {
     'default': {
-        'BACKEND': 'django.core.mail.backends.console.EmailBackend',
+            'BACKEND': config(
+                'SMTP_BACKEND',
+                default='django.core.mail.backends.smtp.EmailBackend'
+            ) or 'django.core.mail.backends.smtp.EmailBackend',
+        'OPTIONS': {
+            'host': config('SMTP_HOST', default='localhost') or 'localhost',
+            'port': int(config('SMTP_PORT', default='25') or 25),
+            'username': config('SMTP_USER', default=''),
+            'password': config('SMTP_PASSWORD', default=''),
+            'use_tls': config('SMTP_USE_TLS', default=False, cast=bool),
+            'use_ssl': config('SMTP_USE_SSL', default=False, cast=bool),
+            'timeout': int(config('SMTP_TIMEOUT', default='10') or 10),
+        },
     },
 }
 
@@ -149,4 +217,9 @@ REST_FRAMEWORK = {
     'DEFAULT_PERMISSION_CLASSES': [
         'rest_framework.permissions.IsAuthenticated',
     ],
+}
+
+SIMPLE_JWT = {
+    'ACCESS_TOKEN_LIFETIME': timedelta(hours=8),
+    'REFRESH_TOKEN_LIFETIME': timedelta(days=14),
 }

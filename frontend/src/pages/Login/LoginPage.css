@@ -3,7 +3,12 @@
 .login__header { height: 90px; }
 .login__footer { height: 56px; font-size: 11px; color: var(--color-text-muted); }
 .login__main { flex: 1; display: flex; align-items: center; justify-content: center; padding: 24px; }
-.login__form { width: 100%; max-width: 374px; display: flex; flex-direction: column; }
+.login__form { width: 100%; max-width: 420px; display: flex; flex-direction: column; }
+.login__form > form { width: 100%; display: flex; flex-direction: column; }
+.login__tabs { display: grid; grid-template-columns: 1fr 1fr; margin-bottom: 28px; border-bottom: 1px solid var(--color-border); }
+.login__tabs button { min-height: 44px; padding: 8px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--color-text-muted); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.login__tabs button.is-active { color: var(--color-primary); border-bottom-color: var(--color-primary); }
+.login__tabs button:focus-visible { outline: 2px solid var(--color-primary); outline-offset: -2px; }
 .login__eyebrow { font-size: 11px; font-weight: 600; letter-spacing: 0.08em; color: var(--color-primary); }
 .login__form h1 { margin-top: 10px; font-size: 32px; font-weight: 600; line-height: 1.15; }
 .login__lead { margin-top: 12px; font-size: 15px; line-height: 1.5; color: var(--color-text-muted); }
@@ -15,6 +20,7 @@
   margin: -8px 0 16px; padding: 10px 12px; border-radius: var(--radius-md);
   background: var(--color-danger-bg); color: var(--color-danger-text); font-size: 13px;
 }
+.login__success { margin: 0 0 18px; padding: 10px 12px; border-radius: var(--radius-md); background: var(--color-success-bg, #eaf5ee); color: var(--color-success-text, #1d6b3b); font-size: 13px; line-height: 1.45; }
 .login__note {
   display: flex; gap: 12px; margin-top: 28px; padding: 16px; border-radius: var(--radius-md);
   background: var(--color-surface-muted); color: var(--color-primary);

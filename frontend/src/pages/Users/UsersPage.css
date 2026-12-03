@@ -1,4 +1,5 @@
 .users__admin-tag { padding: 3px 10px; border-radius: 5px; background: var(--color-primary-soft); color: var(--color-primary); font-size: 11px; font-weight: 600; }
+.users__header-actions { display: flex; align-items: center; gap: 12px; }
 
 .users__stat { display: flex; align-items: center; gap: 12px; padding: 18px 24px; color: var(--color-text-muted); }
 .users__stat strong { font-size: 28px; font-weight: 600; color: var(--color-text); line-height: 1; }
@@ -34,6 +35,11 @@
 .users__form { display: flex; flex-direction: column; gap: 16px; padding: 20px; border-color: var(--color-primary); border-width: 2px; }
 .users__form-head { display: flex; justify-content: space-between; align-items: flex-start; }
 .users__form-icon { display: inline-flex; padding: 8px; border-radius: 8px; background: var(--color-primary-soft); color: var(--color-primary); }
+.users__modal-form { display: flex; flex-direction: column; gap: 16px; }
+.users__modal-person { display: flex; flex-direction: column; gap: 4px; padding: 4px 0 8px; }
+.users__modal-person strong { font-size: 14px; }
+.users__modal-person span, .users__modal-person small { color: var(--color-text-muted); font-size: 12px; }
+.users__error { margin: 0; color: var(--color-danger-text); font-size: 13px; }
 
 .users__roles { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; border: 0; }
 .users__roles legend { padding: 0; margin-bottom: 8px; font-size: 13px; font-weight: 600; }
@@ -50,3 +56,4 @@
 .users__hint svg { flex-shrink: 0; }
 
 @media (max-width: 1100px) { .users__grid { grid-template-columns: 1fr; } }
+@media (max-width: 600px) { .users__header-actions { align-items: flex-end; flex-direction: column; gap: 8px; } }

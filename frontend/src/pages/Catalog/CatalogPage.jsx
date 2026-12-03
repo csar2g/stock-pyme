@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Boxes, EyeOff, Package, Plus } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
+import { ConfirmModal } from '@/components/ui/ConfirmModal';
 import { DataTable } from '@/components/ui/DataTable';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Pagination } from '@/components/ui/Pagination';
@@ -15,7 +16,6 @@ import {
   getCatalogProducts,
   getCatalogSummary,
 } from '@/services/catalog';
-import { errorMessage } from '@/utils/errors';
 import { formatCurrency } from '@/utils/format';
 import { CategoryModal } from './CategoryModal';
 import { ProductModal } from './ProductModal';
@@ -43,6 +43,7 @@ export function CatalogPage() {
 
   const [productModal, setProductModal] = useState(false); // false = cerrado, { product } = abierto
   const [categoryModal, setCategoryModal] = useState(false); // false = cerrado, { category } = abierto
+  const [categoryToDelete, setCategoryToDelete] = useState(null);
 
   useEffect(() => {
     const t = setTimeout(() => setDebouncedQuery(query.trim()), 350);
@@ -96,15 +97,11 @@ export function CatalogPage() {
     loadCategories();
   };
 
-  const handleDeleteCategory = async (c) => {
-    if (!window.confirm(`¿Eliminar la categoría "${c.name}"?`)) return;
-    try {
-      await deleteCategory(c.id);
-      setError(null);
-      refresh();
-    } catch (e) {
-      setError(errorMessage(e));
-    }
+  const handleDeleteCategory = async () => {
+    await deleteCategory(categoryToDelete.id);
+    setCategoryToDelete(null);
+    setError(null);
+    refresh();
   };
 
   const productColumns = [
@@ -149,7 +146,7 @@ export function CatalogPage() {
           <button type="button" className="link-action" onClick={() => setCategoryModal({ category: c })}>
             Editar
           </button>{' '}
-          <button type="button" className="link-action" onClick={() => handleDeleteCategory(c)}>
+          <button type="button" className="link-action" onClick={() => setCategoryToDelete(c)}>
             Eliminar
           </button>
         </>
@@ -282,6 +279,17 @@ export function CatalogPage() {
             setCategoryModal(false);
             refresh();
           }}
+        />
+      )}
+
+      {categoryToDelete && (
+        <ConfirmModal
+          title="Eliminar categoría"
+          message={`¿Quieres eliminar la categoría "${categoryToDelete.name}"?`}
+          confirmLabel="Eliminar"
+          danger
+          onClose={() => setCategoryToDelete(null)}
+          onConfirm={handleDeleteCategory}
         />
       )}
     </>

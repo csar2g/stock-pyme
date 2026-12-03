@@ -3,6 +3,7 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useState,
 } from 'react';
@@ -39,6 +40,12 @@ function readSession() {
 export function AuthProvider({ children }) {
 
   const [user, setUser] = useState(readSession);
+
+  useEffect(() => {
+    const handleSessionExpired = () => setUser(null);
+    window.addEventListener('cip:session-expired', handleSessionExpired);
+    return () => window.removeEventListener('cip:session-expired', handleSessionExpired);
+  }, []);
 
 
   // ==========================================

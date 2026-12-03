@@ -1,5 +1,7 @@
 const API_URL = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000/api';
 
+let refreshRequest;
+
 export function getStoredToken() {
   return (
     localStorage.getItem('access_token') ||
@@ -7,45 +9,81 @@ export function getStoredToken() {
   );
 }
 
+function getStoredRefreshToken() {
+  if (localStorage.getItem('refresh_token')) {
+    return { token: localStorage.getItem('refresh_token'), storage: localStorage };
+  }
+  if (sessionStorage.getItem('refresh_token')) {
+    return { token: sessionStorage.getItem('refresh_token'), storage: sessionStorage };
+  }
+  return null;
+}
+
+function clearSession() {
+  for (const storage of [localStorage, sessionStorage]) {
+    storage.removeItem('cip.session');
+    storage.removeItem('access_token');
+    storage.removeItem('refresh_token');
+  }
+  window.dispatchEvent(new Event('cip:session-expired'));
+}
+
+async function refreshAccessToken() {
+  const stored = getStoredRefreshToken();
+  if (!stored) return null;
+
+  if (!refreshRequest) {
+    refreshRequest = fetch(`${API_URL}/users/token/refresh/`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ refresh: stored.token }),
+    })
+      .then(async (response) => {
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok || !data.access) return null;
+        stored.storage.setItem('access_token', data.access);
+        if (data.refresh) stored.storage.setItem('refresh_token', data.refresh);
+        return data.access;
+      })
+      .catch(() => null)
+      .finally(() => {
+        refreshRequest = undefined;
+      });
+  }
+
+  return refreshRequest;
+}
+
+async function sendRequest(endpoint, options, token) {
+  const headers = { ...options.headers };
+  if (!(options.body instanceof FormData)) headers['Content-Type'] = 'application/json';
+  if (token) headers.Authorization = `Bearer ${token}`;
+
+  return fetch(`${API_URL}${endpoint}`, { ...options, headers });
+}
+
 export async function apiRequest(endpoint, options = {}) {
-  const token = getStoredToken();
+  let token = getStoredToken();
+  let response = await sendRequest(endpoint, options, token);
 
-  const headers = {
-    ...options.headers,
-  };
-
-  if (!(options.body instanceof FormData)) {
-    headers['Content-Type'] = 'application/json';
+  if (response.status === 401 && token) {
+    token = await refreshAccessToken();
+    if (token) response = await sendRequest(endpoint, options, token);
+    else clearSession();
   }
-
-  if (token) {
-    headers.Authorization = `Bearer ${token}`;
-  }
-
-  const response = await fetch(`${API_URL}${endpoint}`, {
-    ...options,
-    headers,
-  });
 
   const data = await response.json().catch(() => ({}));
 
-  // El 401 va ANTES del chequeo general de errores
   if (response.status === 401) {
-    localStorage.removeItem('access_token');
-    sessionStorage.removeItem('access_token');
-    window.location.href = '/login';
-    throw new Error('Sesión expirada');
+    throw new Error(data.detail || 'Sesión expirada. Inicia sesión nuevamente.');
   }
 
-	if (!response.ok) {
-	  console.error('API error', response.status, data);
-	  throw new Error(
-		data.detail ||
-		  data.email ||
-		  data.password ||
-		  (Object.keys(data).length ? JSON.stringify(data) : `Error ${response.status}`)
-	  );
-	}
+  if (!response.ok) {
+    throw new Error(
+      data.detail || data.email || data.password ||
+      (Object.keys(data).length ? JSON.stringify(data) : `Error ${response.status}`)
+    );
+  }
 
   return data;
 }

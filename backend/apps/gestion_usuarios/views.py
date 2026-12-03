@@ -4,6 +4,7 @@ import uuid
 from datetime import timedelta
 
 from django.contrib.auth import get_user_model
+from django.conf import settings
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from django.core.mail import send_mail
@@ -188,28 +189,34 @@ class UserListCreateView(generics.ListCreateAPIView):
             )
 
         invitation_url = (
-            f'http://localhost:5173/accept-invitation/{token}'
+            f'{settings.FRONTEND_URL}/accept-invitation/{token}'
         )
 
-        send_mail(
-            subject='Invitación a tu equipo',
+        try:
+            email_sent = send_mail(
+                subject='Invitación a tu equipo',
+                message=(
+                    f'Hola {name},\n\n'
+                    'Has recibido una invitación para unirte a un negocio.\n\n'
+                    f'Para crear tu contraseña, visita:\n{invitation_url}\n\n'
+                    'Este enlace expirará en 48 horas.'
+                ),
+                from_email=settings.DEFAULT_FROM_EMAIL,
+                recipient_list=[email],
+                fail_silently=False
+            ) > 0
+        except Exception:
+            email_sent = False
 
-            message=(
-                f'Hola {name},\n\n'
-                'Has recibido una invitación para unirte a un negocio.\n\n'
-                f'Para crear tu contraseña, visita:\n{invitation_url}\n\n'
-                'Este enlace expirará en 48 horas.'
-            ),
-
-            from_email=None,
-            recipient_list=[email],
-            fail_silently=False
+        response_data = self.get_serializer(user).data
+        response_data['invitation_email_sent'] = email_sent
+        response_data['detail'] = (
+            'Usuario creado y invitación enviada.'
+            if email_sent else
+            'Usuario creado, pero no se pudo enviar la invitación por correo.'
         )
 
-        return Response(
-            self.get_serializer(user).data,
-            status=status.HTTP_201_CREATED
-        )
+        return Response(response_data, status=status.HTTP_201_CREATED)
 
 
 # ==========================================
