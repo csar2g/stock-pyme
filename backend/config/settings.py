@@ -54,7 +54,6 @@ INSTALLED_APPS = [
     'apps.tenants.apps.TenantsConfig',
     'apps.pedidos',
     'apps.catalogo',
-    'apps.usuarios',
     'corsheaers'
 ]
 
